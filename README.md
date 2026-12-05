@@ -60,7 +60,7 @@ forecasts as a fresh `app/precompute_grid.py`, in a minute instead of hours.
 
 ### Online version (Vercel)
 
-The same Django app is deployed on Vercel: [VERCEL URL]. Vercel finds `manage.py`, installs
+The same Django app is deployed on Vercel: <https://gld-forecast-lab.vercel.app/>. Vercel finds `manage.py`, installs
 `requirements.txt`, runs `collectstatic` and serves the app as one Python function
 (`vercel.json` sets its time limit to 60 s and leaves the report, results and raw data out of it).
 It redeploys on every push to `main`, so the online app always matches the repository. Settings

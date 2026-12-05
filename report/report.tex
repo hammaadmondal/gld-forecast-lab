@@ -23,8 +23,8 @@
 \begin{document}
 \maketitle
 
-\noindent Application: \todo{Vercel URL}\\
-Code: \todo{new GitHub repository URL}
+\noindent Application: \url{https://gld-forecast-lab.vercel.app/}\\
+Code: \url{https://github.com/hammaadmondal/gld-forecast-lab}
 
 \section{Executive summary}
 
@@ -413,7 +413,7 @@ Volatility clustering, by contrast, is strong, persistent and visible in the dat
 
 \section{The application}
 
-The application is a Python web app built with Django. It runs online at \todo{Vercel URL}, and locally after \texttt{pip install -r requirements.txt} and \texttt{python manage.py runserver}, at \url{http://127.0.0.1:8000}. It imports the project's \texttt{forecasting} package: every loss, ratio, Diebold--Mariano test and cumulative loss it shows is computed on the server by \texttt{forecasting/evaluation.py}, the module \texttt{run\_forecasts.py} and \texttt{reproduce.py} use, so the numbers in the app, the report and the script match by construction. The browser only draws the tables and charts.
+The application is a Python web app built with Django. It runs online at \url{https://gld-forecast-lab.vercel.app/}, and locally after \texttt{pip install -r requirements.txt} and \texttt{python manage.py runserver}, at \url{http://127.0.0.1:8000}. It imports the project's \texttt{forecasting} package: every loss, ratio, Diebold--Mariano test and cumulative loss it shows is computed on the server by \texttt{forecasting/evaluation.py}, the module \texttt{run\_forecasts.py} and \texttt{reproduce.py} use, so the numbers in the app, the report and the script match by construction. The browser only draws the tables and charts.
 
 \textbf{Design.} Re-estimating three models at 838 origins takes minutes, which is too slow to do while a user waits. We therefore run the Python engine (\texttt{app/engine.py}, which calls \texttt{forecasting/models.py}) in advance for 72 settings: 12 evaluation-window lengths (250 to 3,500 days, including 10\% to 50\% of the sample), rolling or expanding estimation, and re-estimation every 1, 5 or 22 days, each with $h = 1$ and $h = 5$. The app loads the stored forecasts of the chosen setting and evaluates them on request. The \emph{Horserace} tab shows a plain-language verdict for each race, the sample split, the two scoreboards with loss ratios and DM tests, a head-to-head test, the forecasts against realised returns, the volatility forecasts, the cumulative loss differences and the AIC selection tables (Figure~\ref{fig:app1}). Dragging across a chart scores a sub-period. The \emph{Compare} tab sets two settings side by side, the \emph{Data} tab plots each input series with summary statistics, and the \emph{Model lab} fits a single OLS, ARIMA or GARCH model on a sample the user chooses, with standard errors and residual diagnostics (Figure~\ref{fig:app2}). Each view can be shared as a link, and the tables and forecasts can be downloaded as CSV or JSON.
 
@@ -500,7 +500,7 @@ Signatures: \todo{all members}
 
 \section{Code and repository}
 
-The full code is at \todo{new GitHub repository URL} and in the submitted ZIP file. The main files are:
+The full code is at \url{https://github.com/hammaadmondal/gld-forecast-lab} and in the submitted ZIP file. The main files are:
 
 \begin{table}[H]
 \centering\small
