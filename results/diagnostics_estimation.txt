@@ -1,0 +1,105 @@
+Estimation window: rows 0-3349, 2010-01-05 to 2023-07-19 (3350 obs)
+
+== Stationarity (ADF, constant, lag order by AIC) ==
+  log GLD price        ADF =   -1.553  p = 0.5070  lags = 0
+  GLD return y (%)     ADF =  -58.634  p = 0.0000  lags = 0
+
+== Return distribution (estimation window) ==
+  mean 0.0154%  sd 0.9934%  skew -0.535  kurtosis 7.940
+  Jarque-Bera = 3566.1  p = 0.00e+00
+  ARCH-LM(10) on demeaned returns = 139.9  p = 4.52e-25
+
+== OLS (h = 1), spec: market, HAC (Newey-West) standard errors ==
+                            OLS Regression Results                            
+==============================================================================
+Dep. Variable:                      y   R-squared:                       0.001
+Model:                            OLS   Adj. R-squared:                 -0.001
+Method:                 Least Squares   F-statistic:                    0.4338
+Date:                Sat, 05 Dec 2026   Prob (F-statistic):              0.784
+Time:                        19:09:42   Log-Likelihood:                -4728.8
+No. Observations:                3349   AIC:                             9468.
+Df Residuals:                    3344   BIC:                             9498.
+Df Model:                           4                                         
+Covariance Type:                  HAC                                         
+==============================================================================
+                 coef    std err          z      P>|z|      [0.025      0.975]
+------------------------------------------------------------------------------
+const          0.0154      0.017      0.912      0.362      -0.018       0.049
+own_lag       -0.0117      0.024     -0.479      0.632      -0.060       0.036
+r_dxy          0.0133      0.046      0.286      0.775      -0.078       0.104
+r_vix         -0.0026      0.003     -0.986      0.324      -0.008       0.003
+r_brent        0.0019      0.010      0.186      0.852      -0.018       0.022
+==============================================================================
+Omnibus:                      522.484   Durbin-Watson:                   1.999
+Prob(Omnibus):                  0.000   Jarque-Bera (JB):             3654.269
+Skew:                          -0.548   Prob(JB):                         0.00
+Kurtosis:                       7.999   Cond. No.                         19.3
+==============================================================================
+
+Notes:
+[1] Standard Errors are heteroscedasticity and autocorrelation robust (HAC) using 8 lags and without small sample correction
+  Ljung-Box on residuals: Q(10) p = 0.6491, Q(20) p = 0.4605
+  ARCH-LM(10) on residuals = 137.0  p = 1.72e-24
+
+== ARIMA(0, 0, 0) with constant ==
+                               SARIMAX Results                                
+==============================================================================
+Dep. Variable:                      y   No. Observations:                 3350
+Model:                          ARIMA   Log Likelihood               -4730.825
+Date:                Sat, 05 Dec 2026   AIC                           9465.649
+Time:                        19:09:43   BIC                           9477.883
+Sample:                             0   HQIC                          9470.025
+                               - 3350                                         
+Covariance Type:                  opg                                         
+==============================================================================
+                 coef    std err          z      P>|z|      [0.025      0.975]
+------------------------------------------------------------------------------
+const          0.0154      0.018      0.876      0.381      -0.019       0.050
+sigma2         0.9866      0.013     74.646      0.000       0.961       1.012
+===================================================================================
+Ljung-Box (L1) (Q):                   0.60   Jarque-Bera (JB):              3566.09
+Prob(Q):                              0.44   Prob(JB):                         0.00
+Heteroskedasticity (H):               0.70   Skew:                            -0.54
+Prob(H) (two-sided):                  0.00   Kurtosis:                         7.94
+===================================================================================
+
+Warnings:
+[1] Covariance matrix calculated using the outer product of gradients (complex-step).
+  Ljung-Box on residuals: Q(10) p = 0.5761, Q(20) p = 0.3776
+  ARCH-LM(10) on residuals = 139.9  p = 4.52e-25  (motivates the GARCH race)
+
+== GJR-GARCH(1,1)-t, constant mean ==
+                      Constant Mean - GJR-GARCH Model Results                       
+====================================================================================
+Dep. Variable:                            y   R-squared:                       0.000
+Mean Model:                   Constant Mean   Adj. R-squared:                  0.000
+Vol Model:                        GJR-GARCH   Log-Likelihood:               -4397.66
+Distribution:      Standardized Student's t   AIC:                           8807.32
+Method:                  Maximum Likelihood   BIC:                           8844.02
+                                              No. Observations:                 3350
+Date:                      Sat, Dec 05 2026   Df Residuals:                     3349
+Time:                              19:09:43   Df Model:                            1
+                                 Mean Model                                 
+============================================================================
+                 coef    std err          t      P>|t|      95.0% Conf. Int.
+----------------------------------------------------------------------------
+mu             0.0327  1.368e-02      2.390  1.686e-02 [5.879e-03,5.951e-02]
+                               Volatility Model                               
+==============================================================================
+                 coef    std err          t      P>|t|        95.0% Conf. Int.
+------------------------------------------------------------------------------
+omega          0.0106  3.654e-03      2.902  3.712e-03   [3.441e-03,1.776e-02]
+alpha[1]       0.0589  1.136e-02      5.182  2.199e-07   [3.660e-02,8.113e-02]
+gamma[1]      -0.0309  1.144e-02     -2.704  6.844e-03 [-5.337e-02,-8.517e-03]
+beta[1]        0.9485  8.613e-03    110.127      0.000       [  0.932,  0.965]
+                              Distribution                              
+========================================================================
+                 coef    std err          t      P>|t|  95.0% Conf. Int.
+------------------------------------------------------------------------
+nu             4.7687      0.388     12.280  1.159e-34 [  4.008,  5.530]
+========================================================================
+
+Covariance estimator: robust
+  Ljung-Box std. residuals:         Q(10) p = 0.9409, Q(20) p = 0.9246
+  Ljung-Box squared std. residuals: Q(10) p = 0.0004, Q(20) p = 0.0107
+  persistence alpha + beta + gamma/2 = 0.9919

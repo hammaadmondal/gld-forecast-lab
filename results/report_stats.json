@@ -1,0 +1,74 @@
+{
+  "sample": {
+    "n_obs": 4188,
+    "first": "2010-01-05",
+    "last": "2026-11-30",
+    "n_estimation": 3350,
+    "n_evaluation": 838,
+    "estimation_end": "2023-07-19",
+    "evaluation_start": "2023-07-20",
+    "dropped_gld_dates": 64
+  },
+  "section_2": {
+    "annualised_vol_pct": 17.110130784791956,
+    "mean_return_estimation_pct": 0.015357614994088144,
+    "mean_return_evaluation_pct": 0.0706976129551651,
+    "share_up_days_evaluation": 0.5501193317422435,
+    "share_up_days_evaluation_nonzero": 0.5507765830346476,
+    "corr_gld_dxy": -0.3868555311499029,
+    "corr_gld_real_yield": -0.3181545839811281,
+    "largest_fall_pct": -10.84123374496471,
+    "largest_fall_date": "2026-01-30",
+    "price_end_estimation": 183.6699981689453,
+    "price_end_estimation_date": "2023-07-19",
+    "price_first_evaluation": 182.7400054931641,
+    "price_first_evaluation_date": "2023-07-20",
+    "price_peak": 495.8999938964844,
+    "price_peak_date": "2026-01-29",
+    "price_last": 332.1499938964844,
+    "price_last_date": "2026-11-30",
+    "real_yield_nonpositive_days_aligned": 959,
+    "real_yield_nonpositive_days_raw_fred": 970
+  },
+  "stylised_facts": {
+    "jarque_bera_estimation": 3566.0865992085382,
+    "jarque_bera_p": 0.0,
+    "arch_lm10_estimation": 139.85080011897472,
+    "arch_lm10_p": 4.521766360940443e-25,
+    "ljung_box_q10_returns_full": 8.057997893758387,
+    "ljung_box_q10_returns_p": 0.6231717010842325,
+    "acf1_returns": -0.019059529965848733,
+    "ljung_box_q10_squared_full": 561.5518990593796,
+    "ljung_box_q10_squared_p": 3.019895312699566e-114,
+    "acf1_squared": 0.1550017780337176,
+    "acf2_squared": 0.20327334778181738
+  },
+  "garch_selection": {
+    "t_gain_gjr": 277.4817728419166,
+    "t_gain_garch": 272.7040266969925,
+    "asymmetry_gain_t": 6.355720725550782
+  },
+  "garch_estimates": {
+    "model": "GJR-GARCH(1,1)-t",
+    "persistence": 0.9919374462370514,
+    "half_life_days": 85.62412885735787,
+    "unconditional_vol_daily_pct": 1.1467477378529007,
+    "unconditional_vol_annual_pct": 18.204055985307992
+  },
+  "ols_selection": {
+    "chosen": "market",
+    "nobs": 3348,
+    "aic_range": 3.6013121551495715
+  },
+  "variance_sensitivity_h1": {
+    "qlike_gain_share_2026": 0.776268310759964,
+    "se_var_p_all": 0.06636162823381615,
+    "se_var_p_without_2026_01_30": 0.02566679309711982,
+    "qlike_p_all": 0.00780527125977701,
+    "qlike_p_without_2026_01_30": 0.0003037787707925764
+  },
+  "hln_factor": {
+    "h1": 0.999403163181689,
+    "h5": 0.9946298926372082
+  }
+}

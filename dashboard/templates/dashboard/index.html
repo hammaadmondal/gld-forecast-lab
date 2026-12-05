@@ -1,0 +1,349 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GLD forecasting horserace</title>
+  <meta name="description" content="Out-of-sample forecasting horserace for daily gold (GLD) returns: OLS, ARIMA and GJR-GARCH against naive benchmarks, for 72 precomputed settings.">
+  <!-- Only this site's own files may load: no CDN, no inline scripts, no outside connections. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <script src="{% static 'dashboard/js/theme.js' %}"></script>
+  <link rel="stylesheet" href="{% static 'dashboard/vendor/katex/katex.min.css' %}">
+  <link rel="stylesheet" href="{% static 'dashboard/css/style.css' %}">
+  <script src="{% static 'dashboard/vendor/plotly.min.js' %}" charset="utf-8"></script>
+  <script defer src="{% static 'dashboard/vendor/katex/katex.min.js' %}"></script>
+  <script defer src="{% static 'dashboard/vendor/katex/contrib/auto-render.min.js' %}"></script>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <span class="logo" aria-hidden="true">Au</span>
+    <div>
+      <h1>GLD forecasting horserace</h1>
+      <p class="sub">Out-of-sample mean and volatility forecasts of daily gold (GLD) returns, 72 settings estimated in advance</p>
+    </div>
+  </div>
+  <div class="top-right">
+    <nav class="tabs" role="tablist">
+      <button role="tab" class="tab active" data-tab="race">Horserace</button>
+      <button role="tab" class="tab" data-tab="compare">Compare</button>
+      <button role="tab" class="tab" data-tab="lab">Model lab</button>
+      <button role="tab" class="tab" data-tab="data">Data</button>
+      <button role="tab" class="tab" data-tab="method">Method</button>
+    </nav>
+    <button class="icon-btn" id="tourBtn" title="Take the tour" aria-label="Take the tour">?</button>
+    <button class="icon-btn" id="shareBtn" title="Copy a link to this view" aria-label="Copy a link to this view">⧉</button>
+    <button class="icon-btn" id="themeBtn" title="Switch light or dark" aria-label="Switch light or dark">◐</button>
+  </div>
+</header>
+
+<!-- ============================================================ HORSERACE -->
+<main id="tab-race" class="tabpanel active">
+  <aside class="controls card" id="controls">
+    <details class="sect" open id="sectRun">
+      <summary>Run settings</summary>
+      <label class="ctl" id="tourWindow">
+        <span class="ctl-head">Evaluation window <output id="nEvalOut"></output></span>
+        <input type="range" id="nEval" min="0" step="1" aria-label="Evaluation window length">
+        <span class="presets" id="evalPresets"></span>
+        <span class="hint" id="splitHint"></span>
+      </label>
+
+      <div class="ctl">
+        <span class="ctl-head">Estimation scheme <span class="tip" tabindex="0" data-tip="Rolling: every forecast uses only the most recent W days. Expanding: every forecast uses all data from 2010 up to the forecast date.">i</span></span>
+        <div class="seg" id="scheme">
+          <button data-v="rolling" class="on">Rolling</button>
+          <button data-v="expanding">Expanding</button>
+        </div>
+        <span class="hint" id="windowHint"></span>
+      </div>
+
+      <div class="ctl">
+        <span class="ctl-head">Re-estimate every <span class="tip" tabindex="0" data-tip="How often the models are re-fitted. Between re-fits the parameters are held fixed and only the data are updated. 1 day is exact but slowest.">i</span></span>
+        <div class="seg" id="refit">
+          <button data-v="1" class="on">1 day</button>
+          <button data-v="5">5 days</button>
+          <button data-v="22">22 days</button>
+        </div>
+      </div>
+    </details>
+
+    <details class="sect" open id="sectView">
+      <summary>View</summary>
+      <div class="ctl" id="tourHorizon">
+        <span class="ctl-head">Forecast horizon</span>
+        <div class="seg big" id="horizon">
+          <button data-v="1" class="on">h = 1 day</button>
+          <button data-v="5">h = 5 days</button>
+        </div>
+        <span class="hint">h = 5 forecasts the return on day t+5, not the 5-day cumulative return.</span>
+      </div>
+      <div class="ctl">
+        <span class="ctl-head">Scored period</span>
+        <span class="hint" id="subHint">Whole evaluation window. Drag across any time chart to score a sub-period; double-click to reset.</span>
+        <button id="resetRange" class="ghost" hidden>Score the whole window again</button>
+      </div>
+    </details>
+
+    <div class="runbar" id="tourRun">
+      <div class="hint" id="runInfo"></div>
+      <div id="runError" class="error" hidden></div>
+    </div>
+  </aside>
+
+  <section class="results">
+    <div class="hero" id="hero">
+      <div class="hero-item" id="heroMean"><span class="skel-line"></span></div>
+      <div class="hero-item" id="heroVar"><span class="skel-line"></span></div>
+    </div>
+
+    <div class="card" id="splitCard">
+      <div class="card-head">
+        <h3>Sample split</h3>
+        <span class="muted" id="splitText"></span>
+      </div>
+      <div id="splitChart" class="chart small"></div>
+      <div class="chosen" id="chosen"></div>
+    </div>
+
+    <div class="tiles" id="tiles"></div>
+
+    <div class="grid2">
+      <div class="card">
+        <div class="card-head"><h3>Mean race scoreboard</h3><span class="muted">returns in %, benchmark: zero return</span></div>
+        <div id="boardMean" class="tablewrap"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>Variance race scoreboard</h3><span class="muted">variance in %², proxy r², benchmark: window variance</span></div>
+        <div id="boardVar" class="tablewrap"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h3>Head-to-head Diebold-Mariano test <span class="tip" tabindex="0" data-tip="Tests whether two models have equal expected loss. A negative statistic means model A has the lower loss; the p-value says how surprising that difference would be if they were equally accurate.">i</span></h3>
+        <span class="muted">negative statistic favours model A</span>
+      </div>
+      <div class="pair">
+        <label>Race <select id="pairRace"><option value="mean">Mean</option><option value="var">Variance</option></select></label>
+        <label>Model A <select id="pairA"></select></label>
+        <label>Model B <select id="pairB"></select></label>
+      </div>
+      <div id="pairOut" class="tablewrap"></div>
+    </div>
+
+    <div class="card" id="tourChart">
+      <div class="card-head">
+        <h3>Mean forecasts against the realised return</h3>
+        <div class="seg sm" id="meanView">
+          <button data-v="split" class="on">Two panels</button>
+          <button data-v="cum">Cumulative</button>
+          <button data-v="all">Overlay</button>
+        </div>
+      </div>
+      <p class="muted small" id="meanViewNote"></p>
+      <div id="meanChart" class="chart tall"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h3>Volatility forecasts against the absolute return</h3>
+        <span class="muted">σ = √(variance forecast), daily %</span>
+      </div>
+      <div id="volChart" class="chart"></div>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <div class="card-head">
+          <h3>Cumulative loss difference, mean race</h3>
+          <div class="seg sm" id="cumMeanLoss"><button data-v="SE" class="on">Squared error</button><button data-v="AE">Absolute error</button></div>
+        </div>
+        <p class="muted small">Running sum of L(Naive) − L(model). Rising means the model is pulling ahead of the benchmark.</p>
+        <div id="cumMean" class="chart"></div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h3>Cumulative loss difference, variance race</h3>
+          <div class="seg sm" id="cumVarLoss"><button data-v="QLIKE" class="on">QLIKE</button><button data-v="SE_var">Squared error</button></div>
+        </div>
+        <p class="muted small">Running sum of L(Naive) − L(model). Rising means the model is pulling ahead of the benchmark.</p>
+        <div id="cumVar" class="chart"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h3>Model selection on the estimation window (AIC)</h3>
+        <span class="muted">chosen before any evaluation-window data are used</span></div>
+      <div class="grid3">
+        <div><h4>OLS specification</h4><div id="selOls" class="tablewrap"></div></div>
+        <div><h4>ARMA(p, q) order: AIC − min AIC</h4><div id="selArima" class="chart small"></div></div>
+        <div><h4>GARCH variant</h4><div id="selGarch" class="tablewrap"></div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h3>Downloads</h3></div>
+      <p class="muted small">Forecasts of the current run and horizon, and the scoreboards for the scored period.</p>
+      <div class="row">
+        <button class="ghost" id="dlMean">Mean forecasts (CSV)</button>
+        <button class="ghost" id="dlVar">Variance forecasts (CSV)</button>
+        <button class="ghost" id="dlBoard">Scoreboards (CSV)</button>
+        <button class="ghost" id="dlJson">Full run (JSON)</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- ============================================================ COMPARE -->
+<main id="tab-compare" class="tabpanel">
+  <aside class="controls card">
+    <details class="sect" open>
+      <summary>Compare two runs</summary>
+      <p class="hint">Pick any two of the 72 precomputed runs, for example rolling against expanding, or a short against a long evaluation window.</p>
+      <label class="ctl">Run A <select id="cmpA"></select></label>
+      <label class="ctl">Run B <select id="cmpB"></select></label>
+      <div class="ctl">
+        <span class="ctl-head">Forecast horizon</span>
+        <div class="seg" id="cmpH"><button data-v="1" class="on">h = 1</button><button data-v="5">h = 5</button></div>
+      </div>
+      <p class="hint">Each run is scored on its own evaluation window, so the periods differ when the windows differ.</p>
+    </details>
+  </aside>
+  <section class="results">
+    <div class="card">
+      <div class="card-head"><h3>Loss ratios against the benchmark</h3><span class="muted">below 1 beats the benchmark</span></div>
+      <div id="cmpChart" class="chart"></div>
+    </div>
+    <div class="grid2" id="cmpBoards"></div>
+  </section>
+</main>
+
+<!-- ============================================================ MODEL LAB -->
+<main id="tab-lab" class="tabpanel">
+  <aside class="controls card">
+    <h2>Fit one model</h2>
+    <p class="hint">Fitted on the server with statsmodels and arch, the libraries the horserace uses, on the sample you choose, usually in a second or two. Nothing here feeds the horserace.</p>
+    <div class="ctl">
+      <span class="ctl-head">Model</span>
+      <div class="seg" id="labModel">
+        <button data-v="ols" class="on">OLS</button>
+        <button data-v="arima">ARIMA</button>
+        <button data-v="garch">GARCH</button>
+      </div>
+    </div>
+    <div class="ctl" id="labOls">
+      <label class="inline">Regressors
+        <select id="labSpec">
+          <option value="market" selected>market (own lag, DXY, VIX, Brent)</option>
+          <option value="market+real">market + real yield</option>
+          <option value="market+real+breakeven">market + real yield + breakeven</option>
+          <option value="market+nominal">market + nominal yield</option>
+        </select>
+      </label>
+      <label class="inline">Horizon h <select id="labH"><option>1</option><option>5</option></select></label>
+    </div>
+    <div class="ctl" id="labArima" hidden>
+      <label class="inline">p <input type="number" id="labP" min="0" max="3" step="1" value="1"></label>
+      <label class="inline">q <input type="number" id="labQ" min="0" max="3" step="1" value="1"></label>
+    </div>
+    <div class="ctl" id="labGarch" hidden>
+      <label class="inline">Variant
+        <select id="labVariant">
+          <option>GARCH(1,1)-normal</option><option>GARCH(1,1)-t</option>
+          <option>GJR-GARCH(1,1)-normal</option><option selected>GJR-GARCH(1,1)-t</option>
+        </select>
+      </label>
+    </div>
+    <div class="ctl">
+      <span class="ctl-head">Sample</span>
+      <label class="inline">From <input type="date" id="labStart"></label>
+      <label class="inline">To <input type="date" id="labEnd"></label>
+      <span class="presets" id="labPresets"></span>
+    </div>
+    <div class="row"><button class="primary" id="labFit" style="flex:1">Fit model</button><button class="ghost" id="labCancel" hidden>Cancel</button></div>
+    <div class="hint" id="labStatus"></div>
+    <div id="labError" class="error" hidden></div>
+  </aside>
+  <section class="results">
+    <div class="tiles" id="labTiles"></div>
+    <div class="card">
+      <div class="card-head"><h3>Estimates</h3><span class="muted" id="labSeNote"></span></div>
+      <div id="labParams" class="tablewrap"></div>
+    </div>
+    <div class="grid2">
+      <div class="card"><div class="card-head"><h3 id="labC1Title"></h3></div><div id="labChart1" class="chart"></div></div>
+      <div class="card"><div class="card-head"><h3 id="labC2Title"></h3></div><div id="labChart2" class="chart"></div></div>
+    </div>
+    <div class="card"><div class="card-head"><h3 id="labC3Title"></h3></div><div id="labChart3" class="chart"></div></div>
+  </section>
+</main>
+
+<!-- ============================================================ DATA -->
+<main id="tab-data" class="tabpanel">
+  <aside class="controls card">
+    <h2>Series</h2>
+    <div class="ctl">
+      <span class="ctl-head">Show</span>
+      <select id="dataSeries"></select>
+    </div>
+    <div class="ctl">
+      <label class="inline"><input type="checkbox" id="dataLog"> Log scale for levels</label>
+    </div>
+    <p class="hint">Daily data from 4 January 2010 to 30 November 2026. Returns are 100 × log changes (%), yields are first differences in percentage points. Dates are kept only when GLD, DXY, VIX, Brent and the three yields are all observed.</p>
+    <h2 class="mt">Summary of the selected returns</h2>
+    <div id="dataStats" class="tablewrap"></div>
+  </aside>
+  <section class="results">
+    <div class="card"><div class="card-head"><h3 id="dataLevelTitle">Level</h3></div><div id="dataLevel" class="chart"></div></div>
+    <div class="card"><div class="card-head"><h3 id="dataRetTitle">Daily change</h3></div><div id="dataRet" class="chart"></div></div>
+    <div class="card"><div class="card-head"><h3>Rolling 22-day volatility of GLD, annualised</h3><span class="muted">σ × √252, %</span></div><div id="dataVol" class="chart"></div></div>
+  </section>
+</main>
+
+<!-- ============================================================ METHOD -->
+<main id="tab-method" class="tabpanel">
+  <section class="results prose card" id="methodText">
+    <h2>Method</h2>
+    <h3>Target and information set</h3>
+    <p>The target is the GLD log return in percent, \(y_t = 100\,\ln(P_t/P_{t-1})\). A forecast made at the close of day \(t\) (the origin) uses only what is known then: \(y_t\), the DXY, VIX and Brent returns of day \(t\), and the yield changes of day \(t-1\), because FRED publishes yields about one business day late.</p>
+
+    <h3>Sample split and model selection</h3>
+    <p>The first \(T_0\) days form the estimation window and the last \(N = T - T_0\) days the evaluation window (default \(N = 838\), the last 20%). The OLS regressor set, the ARMA order and the GARCH variant are chosen by AIC on the estimation window only, before any evaluation-window data are used. If AIC picks white noise, the best order with \(p + q \ge 1\) is also run (ARIMA_alt) as a sensitivity check.</p>
+
+    <h3>Forecasting scheme</h3>
+    <p>At every origin \(t = T_0 - 1, \dots, T - h\) each model is re-estimated on rows \([t - W + 1, t]\) (rolling, \(W = T_0\) by default) or \([0, t]\) (expanding), and forecasts \(y_{t+h}\) for \(h = 1, 5\).</p>
+    <ul>
+      <li><b>Naive</b> (mean benchmark): \(\hat y_{t+h} = 0\), the random-walk price forecast.</li>
+      <li><b>HistMean</b>: \(\hat y_{t+h} = \bar y_{\text{window}}\).</li>
+      <li><b>OLS</b>, a direct \(h\)-step regression: \(y_{s+h} = x_s'\beta_h + u_{s+h}\), estimated on pairs inside the window, then \(\hat y_{t+h} = x_t'\hat\beta_h\).</li>
+      <li><b>ARIMA</b>\((p,0,q)\) with a constant: \(y_t = c + \sum_{i=1}^p \phi_i y_{t-i} + \varepsilon_t + \sum_{j=1}^q \theta_j \varepsilon_{t-j}\).</li>
+      <li><b>Naive</b> (variance benchmark): \(\hat\sigma^2_{t+h} = \widehat{\operatorname{Var}}(y)_{\text{window}}\). <b>RW22</b>: sample variance of the last 22 days.</li>
+      <li><b>GJR-GARCH(1,1)</b> with Student-\(t\) errors: \(\sigma^2_t = \omega + (\alpha + \gamma\,\mathbb 1[\varepsilon_{t-1}<0])\,\varepsilon^2_{t-1} + \beta\,\sigma^2_{t-1}\), forecast \(h\) steps ahead by iterating the variance recursion.</li>
+    </ul>
+
+    <h3>Loss functions</h3>
+    <p>Mean race: \(\text{RMSE} = \sqrt{\tfrac1N\sum (y_{t+h} - \hat y_{t+h})^2}\) and \(\text{MAE} = \tfrac1N\sum |y_{t+h} - \hat y_{t+h}|\).</p>
+    <p>Variance race, with the squared return \(r^2_{t+h}\) as the proxy for the unobserved variance: \(\text{RMSE}_{\sigma^2} = \sqrt{\tfrac1N\sum (r^2_{t+h} - \hat\sigma^2_{t+h})^2}\) and
+       \(\text{QLIKE} = \tfrac1N\sum \big(\ln \hat\sigma^2_{t+h} + r^2_{t+h}/\hat\sigma^2_{t+h}\big)\). Both are robust to noise in the proxy (Patton, 2011), and QLIKE penalises under-prediction of variance more heavily.</p>
+    <p>The ratio column is the model's loss divided by the benchmark's: below 1 the model beats the benchmark.</p>
+
+    <h3>Diebold-Mariano test</h3>
+    <p>With the loss differential \(d_t = L(\text{model})_t - L(\text{benchmark})_t\) and \(\bar d = \tfrac1N \sum d_t\),</p>
+    <p>\[ \text{DM} = \frac{\bar d}{\sqrt{\widehat{\text{LRV}}/N}},\qquad \widehat{\text{LRV}} = \hat\gamma_0 + 2\sum_{j=1}^{L}\Big(1 - \frac{j}{L+1}\Big)\hat\gamma_j,\qquad L = \max\!\big(h-1,\ \lfloor 4 (N/100)^{2/9}\rfloor\big). \]</p>
+    <p>The Harvey, Leybourne and Newbold (1997) small-sample correction multiplies the statistic by \(\sqrt{\big(N + 1 - 2h + h(h-1)/N\big)/N}\), and the two-sided p-value comes from a \(t_{N-1}\) distribution. A negative statistic favours the model. Stars mark p &lt; 0.10 (*), 0.05 (**) and 0.01 (***).</p>
+    <p>The cumulative loss difference plots \(\sum_{s \le t} \big(L(\text{Naive})_s - L(\text{model})_s\big)\), so a line that rises steadily shows a model that keeps beating the benchmark, and a jump shows a few days that decide the race.</p>
+
+    <h3>How the app computes</h3>
+    <p>The app is a Django application. All 72 horserace settings (12 evaluation window lengths, rolling or expanding, re-estimation every 1, 5 or 22 days, each for \(h = 1\) and \(h = 5\)) were estimated in advance with the project's Python code (statsmodels and arch), because re-estimating three models at hundreds of origins takes minutes. A rolling window always equals the estimation window. Forecasts are stored to 8 significant digits.</p>
+    <p>Every loss, ratio, Diebold-Mariano test and cumulative loss on this page is computed on the server by <code>forecasting/evaluation.py</code>, the module that produced the report's tables, for the run, horizon and scored period you choose, so the numbers match the report by construction. The Model lab fits one model on the server with statsmodels and arch. The browser only draws the results.</p>
+  </section>
+</main>
+
+<div id="tour" class="tour" hidden><div class="tour-spot" id="tourSpot"></div><div class="tour-box" id="tourBox"></div></div>
+<div id="toast" class="toast" hidden></div>
+<footer class="foot">FIN41660 Financial Econometrics group project. Data: Yahoo Finance and FRED, downloaded 3 December 2026.</footer>
+
+<script type="module" src="{% static 'dashboard/js/main.js' %}"></script>
+</body>
+</html>

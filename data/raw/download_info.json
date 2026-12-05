@@ -1,0 +1,50 @@
+{
+  "gld": {
+    "source": "yahoo",
+    "code": "GLD",
+    "rows": 4253,
+    "downloaded_utc": "2026-12-03T22:52:24+00:00"
+  },
+  "dxy": {
+    "source": "yahoo",
+    "code": "DX-Y.NYB",
+    "rows": 4254,
+    "downloaded_utc": "2026-12-03T22:52:24+00:00"
+  },
+  "vix": {
+    "source": "yahoo",
+    "code": "^VIX",
+    "rows": 4256,
+    "downloaded_utc": "2026-12-03T22:52:24+00:00"
+  },
+  "brent": {
+    "source": "yahoo",
+    "code": "BZ=F",
+    "rows": 4222,
+    "downloaded_utc": "2026-12-03T22:52:24+00:00"
+  },
+  "real10y": {
+    "source": "fred",
+    "code": "DFII10",
+    "rows": 4411,
+    "downloaded_utc": "2026-12-03T22:52:26+00:00"
+  },
+  "nom10y": {
+    "source": "fred",
+    "code": "DGS10",
+    "rows": 4411,
+    "downloaded_utc": "2026-12-03T22:52:27+00:00"
+  },
+  "breakeven10y": {
+    "source": "fred",
+    "code": "T10YIE",
+    "rows": 4411,
+    "downloaded_utc": "2026-12-03T22:52:28+00:00"
+  },
+  "gold_fut": {
+    "source": "yahoo",
+    "code": "GC=F",
+    "rows": 4253,
+    "downloaded_utc": "2026-12-03T22:52:23+00:00"
+  }
+}

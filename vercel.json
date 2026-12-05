@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "horserace_site/wsgi.py": {
+      "maxDuration": 60,
+      "excludeFiles": "{data/raw/**,results/**,report/**,presentation/**,submission/**,app/cache/**,.github/**,**/*.pdf,**/*.pptx,**/*.docx,**/__pycache__/**}"
+    }
+  }
+}

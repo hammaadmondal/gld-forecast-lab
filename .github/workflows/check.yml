@@ -1,0 +1,24 @@
+name: Check the app reproduces the results
+
+# Vercel deploys the Django app itself on every push (see vercel.json). This workflow checks, on
+# every push and pull request, that the app serves the project's Python results.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: The Django app against the stored Python results
+        run: python check_app.py

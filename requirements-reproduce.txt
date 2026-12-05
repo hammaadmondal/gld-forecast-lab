@@ -1,0 +1,6 @@
+# Everything needed to rebuild the data, the results, the figures and the report numbers
+# (python reproduce.py): the app's runtime plus plotting and the data download.
+-r requirements.txt
+matplotlib==3.11.2
+requests==2.34.2
+yfinance==1.8.0

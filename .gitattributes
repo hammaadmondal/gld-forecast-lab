@@ -1,0 +1,6 @@
+# Keep data byte-identical on every OS: the app keys saved runs by a hash of the dataset.
+*.csv -text
+*.json -text
+*.txt -text
+* text=auto eol=lf
+*.png binary

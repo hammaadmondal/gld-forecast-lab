@@ -1,0 +1,82 @@
+== sample
+  n_obs                                         4188
+  first                                         2010-01-05
+  last                                          2026-11-30
+  n_estimation                                  3350
+  n_evaluation                                  838
+  estimation_end                                2023-07-19
+  evaluation_start                              2023-07-20
+  dropped_gld_dates                             64
+== section_2
+  annualised_vol_pct                            17.1101
+  mean_return_estimation_pct                    0.0154
+  mean_return_evaluation_pct                    0.0707
+  share_up_days_evaluation                      0.5501
+  share_up_days_evaluation_nonzero              0.5508
+  corr_gld_dxy                                  -0.3869
+  corr_gld_real_yield                           -0.3182
+  largest_fall_pct                              -10.8412
+  largest_fall_date                             2026-01-30
+  price_end_estimation                          183.6700
+  price_end_estimation_date                     2023-07-19
+  price_first_evaluation                        182.7400
+  price_first_evaluation_date                   2023-07-20
+  price_peak                                    495.9000
+  price_peak_date                               2026-01-29
+  price_last                                    332.1500
+  price_last_date                               2026-11-30
+  real_yield_nonpositive_days_aligned           959
+  real_yield_nonpositive_days_raw_fred          970
+== stylised_facts
+  jarque_bera_estimation                        3566.0866
+  jarque_bera_p                                 0.0000
+  arch_lm10_estimation                          139.8508
+  arch_lm10_p                                   0.0000
+  ljung_box_q10_returns_full                    8.0580
+  ljung_box_q10_returns_p                       0.6232
+  acf1_returns                                  -0.0191
+  ljung_box_q10_squared_full                    561.5519
+  ljung_box_q10_squared_p                       0.0000
+  acf1_squared                                  0.1550
+  acf2_squared                                  0.2033
+== garch_selection
+  t_gain_gjr                                    277.4818
+  t_gain_garch                                  272.7040
+  asymmetry_gain_t                              6.3557
+== garch_estimates
+  model                                         GJR-GARCH(1,1)-t
+  persistence                                   0.9919
+  half_life_days                                85.6241
+  unconditional_vol_daily_pct                   1.1467
+  unconditional_vol_annual_pct                  18.2041
+== ols_selection
+  chosen                                        market
+  nobs                                          3348
+  aic_range                                     3.6013
+== variance_sensitivity_h1
+  qlike_gain_share_2026                         0.7763
+  se_var_p_all                                  0.0664
+  se_var_p_without_2026_01_30                   0.0257
+  qlike_p_all                                   0.0078
+  qlike_p_without_2026_01_30                    0.0003
+== hln_factor
+  h1                                            0.9994
+  h5                                            0.9946
+== Table 2: descriptive statistics (full sample)
+             series   mean    sd     min    max   skew  excess_kurtosis
+         GLD return  0.026 1.078 -10.841  6.165 -0.683            6.379
+Dollar index return  0.007 0.446  -2.399  2.176 -0.025            1.617
+         VIX return  0.002 7.937 -44.245 76.825  1.103            6.671
+       Brent return  0.004 2.366 -27.976 19.077 -0.971           14.183
+   Delta real yield  0.000 0.048  -0.450  0.390 -0.039            5.532
+Delta nominal yield  0.000 0.054  -0.300  0.290  0.001            1.602
+    Delta breakeven -0.000 0.031  -0.320  0.250 -0.416            6.538
+== Table 3: ADF tests (full sample)
+       series  adf_level  p_level  adf_change  p_change
+          GLD     -0.168    0.942     -65.933     0.000
+ Dollar index     -1.722    0.420     -19.431     0.000
+          VIX     -5.953    0.000     -27.427     0.000
+        Brent     -2.421    0.136     -12.861     0.000
+   Real yield     -0.751    0.833     -26.178     0.000
+Nominal yield     -1.015    0.748     -48.090     0.000
+    Breakeven     -2.931    0.042     -27.294     0.000

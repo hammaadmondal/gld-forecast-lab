@@ -1,0 +1,584 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\usepackage{parskip}
+\captionsetup{font=small,labelfont=bf}
+\graphicspath{{fig/}}
+\newcommand{\todo}[1]{\textcolor{red}{[#1]}}
+
+\title{The Forecasting Horserace: Can Macro-Financial Variables Forecast Daily Gold Returns?\\[4pt]
+\large FIN41660 Financial Econometrics, Group Project}
+\author{\todo{Member 1, student number} \and \todo{Member 2} \and \todo{Member 3} \and \todo{Member 4}}
+\date{18 December 2026}
+
+\begin{document}
+\maketitle
+
+\noindent Application: \todo{Vercel URL}\\
+Code: \todo{new GitHub repository URL}
+
+\section{Executive summary}
+
+We forecast the daily log return of the SPDR Gold Shares ETF (GLD) from 20 July 2023 to 30 November 2026, 838 out-of-sample forecasts made with a rolling 3,350-day window and every model re-estimated at every origin. There are two races, one for the conditional mean and one for the conditional variance.
+
+\textbf{Mean race.} No model beats the zero-return forecast significantly on RMSE. At $h=1$ the historical mean, and ARIMA (AIC chose ARIMA(0,0,0), which is the historical mean), are ahead by 0.03\% (RMSE ratio 0.9997, $p = 0.575$), and OLS is behind (ratio 1.0002). None of the Diebold--Mariano (DM) tests on squared error is significant (smallest $p = 0.57$). The historical mean wins on MAE by 0.17\% ($p = 0.019$), but that comes from gold's upward drift over 2023--2026, when 55\% of days were up, and not from any information in the regressors. OLS and ARIMA cannot be told apart ($p = 0.61$ on squared error). The same holds at $h=5$.
+
+\textbf{Variance race.} GJR-GARCH(1,1) with Student-$t$ errors wins. Against the constant-variance benchmark its QLIKE loss falls from 1.852 to 1.388 at $h=1$ (a difference of 0.463, DM $p = 0.008$) and from 1.866 to 1.469 at $h=5$ ($p = 0.009$). On the squared variance error its gain is 4.2\% at $h=1$, significant only at 10\% ($p = 0.066$). GARCH also beats the 22-day rolling variance on both losses and at both horizons ($p \le 0.043$).
+
+Lagged dollar, volatility, oil and rate moves do not predict the direction of gold, but past returns do predict its volatility.
+
+\section{Data}
+
+\subsection{Sources and sample}
+
+The target is GLD, an exchange-traded fund that holds physical gold. We chose it over COMEX gold futures (\texttt{GC=F}) for two reasons. GLD closes at 16:00 New York time, close to when the regressors are measured, while COMEX gold settles at about 13:30. And GLD is a single security, while the futures series is a stitched front-month contract with roll jumps and many thin trading days. The futures series is kept as a robustness check (Section~\ref{sec:robust}).
+
+Table~\ref{tab:series} lists the series. All are daily, from 4 January 2010 to 30 November 2026, downloaded on 3 December 2026 from Yahoo Finance and FRED by \texttt{data\_collection.py}. The raw files are stored with the code because Yahoo can revise its history.
+
+\begin{table}[H]
+\centering\small
+\caption{Series, sources and transformations.}\label{tab:series}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Series & Source (code) & Economic rationale & Transform \\
+\midrule
+GLD & Yahoo (\texttt{GLD}) & target & log return \\
+US Dollar Index & Yahoo (\texttt{DX-Y.NYB}) & gold is priced in dollars & log return \\
+VIX & Yahoo (\texttt{\^{}VIX}) & safe-haven demand & log return \\
+Brent crude & Yahoo (\texttt{BZ=F}) & inflation and commodity channel & log return \\
+10y real yield (TIPS) & FRED (\texttt{DFII10}) & opportunity cost of holding gold & first difference \\
+10y nominal yield & FRED (\texttt{DGS10}) & rates alternative & first difference \\
+10y breakeven inflation & FRED (\texttt{T10YIE}) & inflation-hedge demand & first difference \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Prices are turned into log returns in percent,
+\begin{equation}
+y_t = 100\,\ln\!\left(\frac{P_t}{P_{t-1}}\right),
+\end{equation}
+and yields into first differences in percentage points, $\Delta i_t = i_t - i_{t-1}$. We difference the yields instead of taking logs because the real yield was zero or negative on 959 days of the aligned sample (970 days in the raw FRED series). We use Brent rather than WTI because WTI settled below zero in April 2020. The nominal yield is close to the sum of the real yield and breakeven inflation, so the three never enter one regression together.
+
+\subsection{Missing values and non-trading days}
+
+A date is kept only when GLD, the dollar index, VIX, Brent and the three yields are all observed. Nothing is forward-filled or interpolated, because a filled value would create a zero return that never happened and an artificially large move on the next day. Returns are then computed between consecutive kept dates, so every variable covers the same interval. This drops 64 of 4,253 GLD trading days, mostly US bond-market holidays and days missing from Yahoo's Brent history, and leaves 4,188 daily returns from 5 January 2010 to 30 November 2026. After a dropped date the return covers two or more trading days. Extreme moves are kept; the largest is $-10.8\%$ on 30 January 2026, which also appears in the futures series.
+
+\subsection{Descriptive statistics and stylised facts}
+
+Every number in this section is produced by \texttt{report\_stats.py}. Figure~\ref{fig:series} shows the GLD price, its daily returns and its 22-day volatility. The price was flat between roughly 2013 and 2019 and then rose sharply, from \$183.67 at the end of the estimation window (19 July 2023) to a peak of \$495.90 on 29 January 2026, before falling back to \$332.15 at the end of the sample. The evaluation window is therefore not a typical period: the average daily return in it was 0.071\%, against 0.015\% in the estimation window.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.86\textwidth]{data_series.png}
+\caption{GLD price, daily log return and annualised 22-day volatility, 2010--2026. The dashed line marks the start of the evaluation window (20 July 2023).}\label{fig:series}
+\end{figure}
+
+\begin{table}[H]
+\centering\small
+\caption{Descriptive statistics of the daily changes, full sample (4,188 observations). Returns in \%, yield changes in percentage points. Kurtosis is excess kurtosis.}\label{tab:desc}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+ & Mean & Std.\ dev. & Min & Max & Skew & Kurtosis \\
+\midrule
+GLD return & 0.026 & 1.078 & $-10.84$ & 6.16 & $-0.68$ & 6.38 \\
+Dollar index return & 0.007 & 0.446 & $-2.40$ & 2.18 & $-0.02$ & 1.62 \\
+VIX return & 0.002 & 7.937 & $-44.24$ & 76.82 & 1.10 & 6.67 \\
+Brent return & 0.004 & 2.366 & $-27.98$ & 19.08 & $-0.97$ & 14.18 \\
+$\Delta$ real yield & 0.000 & 0.048 & $-0.45$ & 0.39 & $-0.04$ & 5.53 \\
+$\Delta$ nominal yield & 0.000 & 0.054 & $-0.30$ & 0.29 & 0.00 & 1.60 \\
+$\Delta$ breakeven & 0.000 & 0.031 & $-0.32$ & 0.25 & $-0.42$ & 6.54 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:desc} and Figure~\ref{fig:acf} show the usual stylised facts of daily returns. GLD returns have an annualised volatility of about 17\%, negative skew and excess kurtosis of 6.4; in the estimation window the Jarque--Bera statistic is 3,566 ($p < 0.001$), so normality is clearly rejected. The returns themselves show almost no autocorrelation (Ljung--Box $Q(10)$ $p = 0.62$ on the full sample, first-order autocorrelation $-0.02$), but the squared returns are strongly autocorrelated ($Q(10) = 561.6$, first two autocorrelations 0.16 and 0.20). Volatility comes in clusters, visible in the bottom panel of Figure~\ref{fig:series} around 2013, early 2020 and 2025--2026. The ARCH-LM test with 10 lags on the demeaned estimation-window returns gives 139.9 ($p < 0.001$). That points to a predictable variance and an unpredictable mean before any forecast is made.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{data_acf_qq.png}
+\caption{Autocorrelation of GLD returns and squared returns (lags 1--20, dashed lines at $\pm 1.96/\sqrt{T}$), and a normal QQ plot of standardised returns.}\label{fig:acf}
+\end{figure}
+
+On the same day, GLD moves against the dollar (correlation $-0.39$) and against the real yield ($-0.32$), as the economic rationale in Table~\ref{tab:series} suggests. These are contemporaneous correlations, and they cannot be used to forecast, because the regressor's move is not known before the gold move it explains.
+
+\subsection{Stationarity}
+
+Table~\ref{tab:adf} reports augmented Dickey--Fuller tests with a constant, lag length by AIC. For a series $x_t$ the test regression is
+\begin{equation}
+\Delta x_t = c + \phi\, x_{t-1} + \sum_{j=1}^{k} \delta_j \Delta x_{t-j} + u_t,
+\end{equation}
+with $H_0\colon \phi = 0$ (unit root) against $H_1\colon \phi < 0$. A unit root cannot be rejected for log GLD, the log dollar index, log Brent or the real and nominal yields. It is rejected for every return and yield change at any usual level. Log VIX is stationary in levels, as expected for a mean-reverting volatility index, and breakeven inflation is borderline ($p = 0.04$). We model every variable in changes, so all models work with stationary series.
+
+\begin{table}[H]
+\centering\small
+\caption{ADF tests, full sample. Levels are in logs for prices and in \% for yields.}\label{tab:adf}
+\begin{tabular}{@{}lrrrlrr@{}}
+\toprule
+& \multicolumn{2}{c}{Level} & & & \multicolumn{2}{c}{Change} \\
+\cmidrule{2-3}\cmidrule{6-7}
+Series & ADF & $p$ & & & ADF & $p$ \\
+\midrule
+GLD & $-0.17$ & 0.942 & & & $-65.93$ & $<0.001$ \\
+Dollar index & $-1.72$ & 0.420 & & & $-19.43$ & $<0.001$ \\
+VIX & $-5.95$ & $<0.001$ & & & $-27.43$ & $<0.001$ \\
+Brent & $-2.42$ & 0.136 & & & $-12.86$ & $<0.001$ \\
+Real yield & $-0.75$ & 0.833 & & & $-26.18$ & $<0.001$ \\
+Nominal yield & $-1.02$ & 0.748 & & & $-48.09$ & $<0.001$ \\
+Breakeven & $-2.93$ & 0.042 & & & $-27.29$ & $<0.001$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Models}
+
+All models are estimated on returns in percent. Orders and specifications are chosen once, by AIC, on the estimation window (5 January 2010 to 19 July 2023, 3,350 observations). The evaluation window plays no part in that choice, and the choice was fixed before any forecast was scored. The diagnostics below are for the final specifications on the estimation window.
+
+\subsection{Information set at the forecast origin}
+
+The brief rules out same-day regressors, and the timing of each series matters for daily data. The forecast origin $t$ is the evening of day $t$ in New York. At that point GLD's 16:00 close, the dollar index, VIX (16:15) and Brent for day $t$ are known. Brent futures settle at 14:30; we use Yahoo's daily close of \texttt{BZ=F}, which may be a later last-trade price rather than the settlement, but either way it is set before the evening origin. FRED publishes the Treasury yields with about a one-day lag, so only the yield change of day $t-1$ is known. Row $t$ of the regressor matrix therefore holds the candidates
+\begin{equation}
+\mathbf{x}_t = \bigl(1,\; y_t,\; r^{\text{DXY}}_t,\; r^{\text{VIX}}_t,\; r^{\text{Brent}}_t,\; \Delta i_{t-1}\bigr)',
+\end{equation}
+and every forecast made at origin $t$ uses rows up to $t$ only. These lags are set per target in the code (\texttt{LAG\_RULES} in \texttt{forecasting/data.py}).
+
+\subsection{OLS with lagged regressors}
+
+The OLS model is a direct $h$-step regression:
+\begin{equation}
+y_{t+h} = \mathbf{x}_t'\boldsymbol{\beta}_h + \varepsilon_{t+h},
+\qquad \hat y_{t+h\mid t} = \mathbf{x}_t'\hat{\boldsymbol{\beta}}_h,
+\end{equation}
+estimated separately for each horizon on the pairs $(\mathbf{x}_s, y_{s+h})$ inside the window. The direct approach avoids having to forecast the regressors. OLS is unbiased under strict exogeneity and consistent under the weaker condition $E[\varepsilon_{t+h}\mid\mathbf{x}_t] = 0$; with heteroskedastic and, at $h>1$, overlapping errors, inference uses Newey--West standard errors.
+
+Four specifications were compared. All contain a constant, the own lag and the three market returns, and they differ in the rate variable. Information criteria are only comparable on the same observations, and the yield lag costs one row at the start of the sample, so all four are estimated on the 3,348 observations where every candidate regressor exists. AIC then picks the specification without a rate variable (Table~\ref{tab:olssel}), but the four AICs lie within 3.6 points of each other and every adjusted $R^2$ is negative. (When each specification was estimated on its own sample, the smaller one had one extra observation and the nominal yield came out ahead by 2.7 points; the ranking depended on that one observation.)
+
+\begin{table}[H]
+\centering\small
+\caption{OLS specification search, $h=1$, estimation window, common sample of 3,348 observations.}\label{tab:olssel}
+\begin{tabular}{@{}llrrr@{}}
+\toprule
+Specification & Rate variable(s) & AIC & BIC & $R^2$ \\
+\midrule
+market (chosen) & none & 9463.13 & 9493.71 & 0.00066 \\
+market + nominal & $\Delta$ nominal yield & 9464.90 & 9501.59 & 0.00073 \\
+market + real & $\Delta$ real yield & 9465.11 & 9501.81 & 0.00066 \\
+market + real + breakeven & $\Delta$ real, $\Delta$ breakeven & 9466.73 & 9509.54 & 0.00077 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering\small
+\caption{Chosen OLS model, $h = 1$, estimation window (3,349 observations). Newey--West (HAC) standard errors with 8 lags.}\label{tab:ols}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Regressor & Coefficient & Std.\ error & $p$ \\
+\midrule
+Constant & 0.0154 & 0.017 & 0.362 \\
+Own lag $y_t$ & $-0.0117$ & 0.024 & 0.632 \\
+Dollar index return & 0.0133 & 0.046 & 0.775 \\
+VIX return & $-0.0026$ & 0.003 & 0.324 \\
+Brent return & 0.0019 & 0.010 & 0.852 \\
+\midrule
+\multicolumn{4}{@{}l}{$R^2 = 0.001$; joint $F$-test $p = 0.784$; Ljung--Box $Q(10)$ $p = 0.649$, $Q(20)$ $p = 0.461$;}\\
+\multicolumn{4}{@{}l}{ARCH-LM(10) $= 137.0$ ($p<0.001$); Jarque--Bera $= 3{,}654$ ($p<0.001$).}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+No coefficient is significant, and the regressors are not jointly significant either ($p = 0.78$). The residuals show no autocorrelation, but they are fat-tailed and carry strong ARCH effects, which matches the stylised facts and motivates the variance race. Today's dollar, VIX and oil moves say almost nothing about tomorrow's gold return, even inside the sample, and AIC does not keep any rate variable.
+
+\subsection{ARIMA}
+
+Returns are stationary, so $d = 0$ and the model is an ARMA($p,q$) with a constant:
+\begin{equation}
+y_t = c + \sum_{i=1}^{p}\phi_i y_{t-i} + \varepsilon_t + \sum_{j=1}^{q}\theta_j \varepsilon_{t-j},
+\qquad \varepsilon_t \sim \text{WN}(0,\sigma^2),
+\end{equation}
+estimated by exact Gaussian maximum likelihood (Kalman filter). Stationarity and invertibility require the roots of $1-\sum\phi_i z^i$ and $1+\sum\theta_j z^j$ to lie outside the unit circle. We searched $p, q \in \{0,\dots,3\}$. AIC picks ARIMA(0,0,0) (AIC 9465.65), ahead of (0,0,1) at 9467.04 and (1,0,0) at 9467.05. The chosen model is just a constant, so its forecast is the window mean and it coincides with the historical-mean forecast. Its residuals pass the Ljung--Box test ($Q(10)$ $p = 0.58$, $Q(20)$ $p = 0.38$) but fail the normality and ARCH tests (Jarque--Bera 3,566, ARCH-LM 139.9). To give the ARIMA family a real dynamic entrant we also run ARIMA\_alt, the best order with $p + q \ge 1$, which is MA(1).
+
+AIC rejects every dynamic order, which matches the near-zero autocorrelations in Figure~\ref{fig:acf}: gold returns have no linear dependence for an ARMA model to exploit.
+
+\subsection{GARCH}
+
+The variance model is a GJR-GARCH(1,1) with a constant mean and standardised Student-$t$ errors:
+\begin{align}
+y_t &= \mu + \varepsilon_t, \qquad \varepsilon_t = \sigma_t z_t, \qquad z_t \sim t_\nu \text{ (unit variance)}, \\
+\sigma_t^2 &= \omega + \bigl(\alpha + \gamma\,\mathbb{1}[\varepsilon_{t-1}<0]\bigr)\varepsilon_{t-1}^2 + \beta\,\sigma_{t-1}^2 .
+\end{align}
+Positivity needs $\omega > 0$, $\alpha \ge 0$, $\alpha + \gamma \ge 0$ and $\beta \ge 0$; covariance stationarity needs the persistence $\alpha + \beta + \gamma/2 < 1$ (for symmetric $z_t$). The $h$-step forecast follows the recursion
+\begin{equation}
+\hat\sigma^2_{t+h\mid t} = \omega + \Bigl(\alpha + \beta + \tfrac{\gamma}{2}\Bigr)\hat\sigma^2_{t+h-1\mid t}, \qquad h \ge 2,
+\end{equation}
+which converges to the unconditional variance $\omega/(1-\alpha-\beta-\gamma/2)$.
+
+We compared GARCH(1,1) and GJR-GARCH(1,1), each with normal and Student-$t$ errors. The $t$ distribution improves the AIC by 277.5 points for GJR-GARCH and 272.7 for GARCH, and the asymmetry term adds another 6.4 (Table~\ref{tab:garchsel}).
+
+\begin{table}[H]
+\centering\small
+\caption{GARCH specification search, estimation window.}\label{tab:garchsel}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Model & Log-likelihood & AIC & BIC \\
+\midrule
+GJR-GARCH(1,1)-$t$ (chosen) & $-4397.66$ & 8807.32 & 8844.02 \\
+GARCH(1,1)-$t$ & $-4401.84$ & 8813.68 & 8844.26 \\
+GJR-GARCH(1,1)-normal & $-4537.40$ & 9084.80 & 9115.39 \\
+GARCH(1,1)-normal & $-4539.19$ & 9086.38 & 9110.85 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering\small
+\caption{GJR-GARCH(1,1)-$t$ estimates, estimation window, robust standard errors.}\label{tab:garch}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Parameter & Estimate & Std.\ error & $p$ \\
+\midrule
+$\mu$ & 0.0327 & 0.0137 & 0.017 \\
+$\omega$ & 0.0106 & 0.0037 & 0.004 \\
+$\alpha$ & 0.0589 & 0.0114 & $<0.001$ \\
+$\gamma$ & $-0.0309$ & 0.0114 & 0.007 \\
+$\beta$ & 0.9485 & 0.0086 & $<0.001$ \\
+$\nu$ & 4.77 & 0.39 & $<0.001$ \\
+\midrule
+\multicolumn{4}{@{}l}{Persistence $\alpha+\beta+\gamma/2 = 0.9919$; shock half-life 85.6 days.}\\
+\multicolumn{4}{@{}l}{Unconditional volatility 1.147\% a day (18.2\% annualised).}\\
+\multicolumn{4}{@{}l}{Ljung--Box on $z_t$: $Q(10)$ $p = 0.94$; on $z_t^2$: $Q(10)$ $p < 0.001$, $Q(20)$ $p = 0.011$.}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Volatility is very persistent, and $\nu = 4.8$ confirms fat tails. The asymmetry has the opposite sign to equities: $\gamma < 0$, so a fall in gold raises next-day variance less than a rise of the same size. This fits gold's role as a safe haven, where large up-moves tend to come with market stress. The standardised residuals show no autocorrelation. Some dependence is left in the squared standardised residuals at 10 lags; a GARCH(1,1) does not capture all of the volatility dynamics, and we return to this in the limitations.
+
+\section{Forecasting design}
+
+\subsection{Windows and horizons}
+
+The first 80\% of the sample (3,350 days, to 19 July 2023) is the estimation window and the last 20\% (838 days, 20 July 2023 to 30 November 2026) is the evaluation window. Forecasts use a rolling window of fixed length 3,350: at each origin $t$ every model is re-estimated on observations $t-3349,\dots,t$ and forecasts $y_{t+h}$. The specifications stay fixed at the AIC choice; only the parameters are re-estimated. The horizons are $h = 1$ and $h = 5$, where $h = 5$ forecasts the single-day return five days ahead rather than the cumulative five-day return. There are 838 forecasts at $h=1$ and 834 at $h=5$. The application also offers an expanding window, re-estimation every 5 or 22 days, and 12 evaluation-window lengths from 250 to 3,500 days.
+
+\subsection{Benchmarks}
+
+For the mean the benchmark is the zero-return forecast, $\hat y_{t+h\mid t} = 0$, which is the random-walk forecast of the log price. The historical mean of the window (HistMean) is a second simple reference. For the variance the benchmark is the sample variance of the window, the constant-variance forecast, and RW22, the variance of the last 22 trading days, is a second reference.
+
+\subsection{Loss functions}
+
+With the forecast error $e_{t+h} = y_{t+h} - \hat y_{t+h\mid t}$ and $T$ forecasts,
+\begin{equation}
+\text{RMSE} = \sqrt{\frac{1}{T}\sum_t e_{t+h}^2}, \qquad \text{MAE} = \frac{1}{T}\sum_t \lvert e_{t+h}\rvert .
+\end{equation}
+Daily variance is not observed, so we use the squared return $y_{t+h}^2$ as a noisy but unbiased proxy. For a variance forecast $\hat\sigma^2_{t+h\mid t}$,
+\begin{equation}
+\text{RMSE}_{\text{var}} = \sqrt{\frac{1}{T}\sum_t \bigl(y_{t+h}^2 - \hat\sigma^2_{t+h\mid t}\bigr)^2}, \qquad
+\text{QLIKE} = \frac{1}{T}\sum_t \left(\ln\hat\sigma^2_{t+h\mid t} + \frac{y_{t+h}^2}{\hat\sigma^2_{t+h\mid t}}\right).
+\end{equation}
+Both losses rank variance forecasts consistently even with a noisy proxy (Patton, 2011). The squared error is dominated by a few very large returns, while QLIKE penalises under-prediction of variance more heavily and is much less sensitive to outliers, so we treat QLIKE as the main variance loss. Each model's loss is reported as a ratio to the benchmark's loss; a ratio above 1 means the model loses to the benchmark.
+
+\subsection{Diebold--Mariano test}
+
+For a model $m$ and a benchmark $b$, define the loss differential $d_t = L(e^{m}_t) - L(e^{b}_t)$ and its mean $\bar d$. Under the null of equal predictive accuracy, $E[d_t] = 0$. The statistic is
+\begin{equation}
+\text{DM} = \frac{\bar d}{\sqrt{\widehat{\text{LRV}}/T}}, \qquad
+\widehat{\text{LRV}} = \hat\gamma_0 + 2\sum_{j=1}^{L}\Bigl(1-\frac{j}{L+1}\Bigr)\hat\gamma_j,
+\end{equation}
+where $\hat\gamma_j$ is the sample autocovariance of $d_t$ at lag $j$ and the Bartlett weights give the Newey--West estimator. $h$-step errors are autocorrelated up to order $h-1$ even for an optimal forecast, so we set $L = \max\bigl(h-1, \lfloor 4(T/100)^{2/9}\rfloor\bigr) = 6$. We apply the Harvey, Leybourne and Newbold (1997) small-sample correction,
+\begin{equation}
+\text{DM}^{*} = \text{DM}\sqrt{\frac{T + 1 - 2h + h(h-1)/T}{T}},
+\end{equation}
+and compare $\text{DM}^{*}$ with a $t$ distribution with $T-1$ degrees of freedom, two-sided. The HLN factor was derived for a rectangular kernel with $h-1$ lags, and we combine it with Bartlett weights and 6 lags; at $T = 838$ the factor is 0.999 at $h=1$ and 0.995 at $h=5$, so this hybrid changes no conclusion. HistMean against the zero forecast, and GARCH against a constant variance, are nested comparisons, which the standard DM limit theory does not cover when the window expands. With a rolling window of fixed length, as here, the test is valid as a test of conditional predictive ability (Giacomini and White, 2006); the expanding-window DM results in the application are indicative only (Clark and West, 2007). A negative statistic favours the model. We test each model against its benchmark, OLS against ARIMA, and GARCH against RW22. The losses, ratios and DM test are written out in \texttt{forecasting/evaluation.py} rather than taken from a library.
+
+\section{Results}
+
+\subsection{Mean race}
+
+\begin{table}[H]
+\centering\small
+\caption{Mean race scoreboard, GLD, 838 forecasts ($h=1$) and 834 ($h=5$). Returns in \%. Ratio is model loss over Naive loss. DM is the HLN-corrected statistic against Naive.}\label{tab:mean}
+\begin{tabular}{@{}clrrrrrrrr@{}}
+\toprule
+$h$ & Model & RMSE & Ratio & DM & $p$ & MAE & Ratio & DM & $p$ \\
+\midrule
+1 & Naive & 1.3649 & 1.0000 & & & 0.9664 & 1.0000 & & \\
+ & HistMean & 1.3645 & 0.9997 & $-0.56$ & 0.575 & 0.9648 & 0.9983 & $-2.35$ & 0.019 \\
+ & OLS & 1.3653 & 1.0002 & 0.20 & 0.845 & 0.9648 & 0.9983 & $-1.29$ & 0.199 \\
+ & ARIMA(0,0,0) & 1.3645 & 0.9997 & $-0.56$ & 0.575 & 0.9648 & 0.9983 & $-2.35$ & 0.019 \\
+ & ARIMA\_alt (0,0,1) & 1.3650 & 1.0001 & 0.08 & 0.934 & 0.9650 & 0.9985 & $-1.82$ & 0.069 \\
+\midrule
+5 & Naive & 1.3678 & 1.0000 & & & 0.9689 & 1.0000 & & \\
+ & HistMean & 1.3674 & 0.9997 & $-0.57$ & 0.566 & 0.9672 & 0.9983 & $-2.41$ & 0.016 \\
+ & OLS & 1.3694 & 1.0011 & 1.13 & 0.260 & 0.9693 & 1.0005 & 0.33 & 0.739 \\
+ & ARIMA(0,0,0) & 1.3674 & 0.9997 & $-0.57$ & 0.567 & 0.9672 & 0.9983 & $-2.41$ & 0.016 \\
+ & ARIMA\_alt (0,0,1) & 1.3674 & 0.9997 & $-0.57$ & 0.566 & 0.9672 & 0.9983 & $-2.41$ & 0.016 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+No model beats the zero-return forecast significantly on RMSE (Table~\ref{tab:mean}). The historical mean is ahead by 0.03\% (ratio 0.9997, $p = 0.575$), and no squared-error DM test comes near significance. OLS has a ratio above 1 at both horizons (1.0002 and 1.0011), so it is behind the naive forecast, although not significantly.
+
+On MAE, HistMean and ARIMA beat the zero forecast by 0.17\% at both horizons, with $p$ around 0.02. This is the only significant result in the mean race. Gold rose strongly over the evaluation window and 55\% of the days were up, so a small positive forecast is on the right side of zero more often than not. Absolute error rewards that more than squared error does, because squared error is dominated by the few very large days. The gain comes from drift and uses none of the regressors, so it would turn into a loss in a falling market.
+
+Figure~\ref{fig:meanfc} shows why the mean forecasts cannot help. They stay within about $\pm 0.2\%$, while realised daily returns have a standard deviation of about 1.4\% in the evaluation window. The OLS forecast moves around more than the others, and that extra movement is noise: it raises the squared error without improving the direction.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{mean_forecasts_zoom_h1.png}
+\caption{One-day-ahead mean forecasts over the evaluation window. The vertical scale is about one seventh of the daily return standard deviation, so on the scale of the realised returns all forecasts would look flat.}\label{fig:meanfc}
+\end{figure}
+
+Figure~\ref{fig:cummean} shows the cumulative loss difference against the zero forecast, which tracks who is winning as the window goes on. On squared error, OLS pulled ahead from mid-2024 and led until early 2026, then lost the lead in a few large moves and finished just below zero. HistMean and ARIMA build a lead during the 2025 rally and give most of it back in the volatile period after January 2026. The lead in the right-hand panel (absolute error) grows steadily with the rally, which is the drift effect described above.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{cum_loss_mean_h1.png}
+\caption{Cumulative loss difference $\sum (L_{\text{Naive}} - L_{\text{model}})$, mean race, $h=1$. Above zero means the model is ahead of the zero forecast. HistMean is hidden behind ARIMA because the two forecasts are identical.}\label{fig:cummean}
+\end{figure}
+
+OLS against ARIMA gives DM statistics of 0.52 ($p = 0.61$) on squared error and $-0.03$ ($p = 0.98$) on absolute error at $h=1$, and 1.63 ($p = 0.10$) and 1.81 ($p = 0.07$) at $h=5$. At $h=5$ OLS has the larger losses on both, but no difference is significant at 5\%. Adding the macro-financial regressors does not improve on a constant.
+
+\textbf{Direction of change.} As an extra check we computed hit rates, the share of days on which the forecast has the right sign. Always forecasting ``up'' gives 55.1\% at $h=1$, which is simply the share of up days, and HistMean and ARIMA match it because their forecast is always positive. OLS gets 53.4\% ($h=1$) and 51.4\% ($h=5$), below that simple rule. The Pesaran--Timmermann test of market-timing ability does not reject for any model whose forecast changes sign (smallest $p = 0.34$ for GLD). A Mincer--Zarnowitz regression of the realised return on each forecast, $y_{t+h} = a + b\,\hat y_{t+h\mid t} + u$, rejects $a = 0, b = 1$ for HistMean ($p = 0.011$, slope $-14$): the small changes in the window mean move against the next return. It does not reject for OLS at $h=1$ ($p = 0.29$), but only because the slope ($-0.80$, standard error 1.62) is too imprecise to tell from 1 or 0 (\texttt{results/comparison/mincer\_zarnowitz.csv}).
+
+\subsection{Variance race}
+
+\begin{table}[H]
+\centering\small
+\caption{Variance race scoreboard, GLD. Variances in \%$^2$, proxy $y_{t+h}^2$. Ratio and DM against the window-variance benchmark (Naive). QLIKE shifts by a constant when the units of the returns change, so its ratio is valid only for returns in percent; the level difference and the DM test do not depend on the units.}\label{tab:var}
+\begin{tabular}{@{}clrrrrrrrr@{}}
+\toprule
+$h$ & Model & RMSE$_{\text{var}}$ & Ratio & DM & $p$ & QLIKE & Ratio & DM & $p$ \\
+\midrule
+1 & Naive & 5.4046 & 1.0000 & & & 1.8516 & 1.0000 & & \\
+ & RW22 & 5.3196 & 0.9843 & $-0.59$ & 0.557 & 1.4939 & 0.8068 & $-2.05$ & 0.041 \\
+ & GJR-GARCH-$t$ & 5.1764 & 0.9578 & $-1.84$ & 0.066 & 1.3881 & 0.7497 & $-2.67$ & 0.008 \\
+\midrule
+5 & Naive & 5.4185 & 1.0000 & & & 1.8662 & 1.0000 & & \\
+ & RW22 & 5.4541 & 1.0066 & 0.31 & 0.757 & 1.6591 & 0.8890 & $-1.19$ & 0.236 \\
+ & GJR-GARCH-$t$ & 5.2764 & 0.9738 & $-1.93$ & 0.054 & 1.4693 & 0.7873 & $-2.60$ & 0.009 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+GARCH wins the variance race at both horizons (Table~\ref{tab:var}). Its QLIKE falls from 1.852 to 1.388 at $h=1$ (difference 0.463, $p = 0.008$) and from 1.866 to 1.469 at $h=5$ (difference 0.397, $p = 0.009$). We do not read the QLIKE ratios (0.750 and 0.787) as percentage gains: with returns in decimals the same forecasts give QLIKE values of $-7.359$ and $-7.822$ and a ratio of 1.063. On the squared variance error its gains are smaller (4.2\% and 2.6\%) and significant only at 10\%, because that loss is dominated by a handful of extreme days whose squared returns no forecast gets close to. RW22 also beats the benchmark on QLIKE at $h=1$, but it loses on squared error at $h=5$, where a 22-day window reacts too slowly to be useful and does not revert to the long-run level the way GARCH does.
+
+Head to head, GARCH beats RW22 on QLIKE at $h=1$ ($\text{DM} = -2.51$, $p = 0.012$) and $h=5$ ($-2.56$, $p = 0.011$), and on the squared variance error at $h=1$ ($-2.03$, $p = 0.043$) and $h=5$ ($-2.23$, $p = 0.026$).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{vol_forecasts_h1.png}
+\caption{One-day-ahead volatility forecasts (square root of the variance forecast) against the absolute realised return, evaluation window.}\label{fig:volfc}
+\end{figure}
+
+Figure~\ref{fig:volfc} shows how this happens. The constant-variance forecast stays near 1\% a day throughout, while GARCH and RW22 rise with the volatile periods in 2025 and early 2026, when the absolute return regularly exceeded 3\%. GARCH moves more smoothly than RW22: after a spike it decays gradually, while RW22 stays high until the spike leaves its 22-day window and then drops abruptly. The cumulative loss difference in Figure~\ref{fig:cumvar} shows that most of the gain was earned in a few volatile stretches, in particular around the crash of late January 2026. Before 2025, when volatility was low and stable, the three forecasts were close and the gains were small.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{cum_loss_var_h1.png}
+\caption{Cumulative loss difference $\sum (L_{\text{Naive}} - L_{\text{model}})$, variance race, $h=1$, for QLIKE (left) and the squared variance error (right).}\label{fig:cumvar}
+\end{figure}
+
+\subsection{Robustness}\label{sec:robust}
+
+\textbf{Gold futures as the target.} We ran the mean race on COMEX gold futures (\texttt{GC=F}) with timing set for its 13:30 settle: the dollar index, VIX and Brent are lagged to day $t-1$ and the yields to $t-2$, because their day-$t$ values are measured after the settle and so fall inside the return being forecast. The results match GLD. No model beats zero significantly on RMSE: HistMean and ARIMA are ahead (ratios 0.9994 to 0.9996, smallest $p = 0.50$) and OLS is behind (1.0005 at $h=1$, 1.0004 at $h=5$). HistMean wins on MAE through drift ($p = 0.026$ at $h=1$), and OLS is significantly worse than ARIMA at $h=1$ on both losses ($p = 0.044$ and $0.040$) and at $h=5$ on absolute error ($p = 0.044$).
+
+The futures run also shows what goes wrong without careful timing. With the GLD timing applied to futures, OLS appeared to beat the zero forecast at $h=1$ (RMSE ratio 0.9989, hit rate 53.1\%; the run \texttt{gold\_fut\_gld\_timing} in \texttt{forecast\_comparison.py}). With the corrected timing the ratio is 1.0005 and the hit rate 51.0\%. The apparent edge came from regressor moves measured after the gold settle, which is look-ahead.
+
+\textbf{Strict 16:00 origin for GLD.} If the origin is placed exactly at GLD's 16:00 close, the dollar index and VIX of day $t$ are not yet known and the yields are known only to $t-2$. AIC still picks the specification without a rate variable. Only the OLS rows change, and OLS is still behind the zero forecast (RMSE ratio 1.0006 at $h=1$, 1.0009 at $h=5$).
+
+\textbf{Expanding window.} With an expanding instead of a rolling window and the same 838 evaluation days, every mean model has an RMSE ratio below 1 at $h=1$ but none is significant (HistMean 0.9994, $p = 0.43$; OLS 0.9995, $p = 0.60$); at $h=5$ the OLS ratio is 1.0005. Under the expanding window OLS also beats zero on MAE at $h=1$ ($p = 0.013$), again a drift effect, since its constant is estimated on a longer and mostly rising sample. GARCH keeps its lead in the variance race (RMSE$_{\text{var}}$ ratio 0.958). Other window lengths and re-estimation frequencies can be explored in the application.
+
+\subsection{Interpretation}
+
+That the zero forecast wins the mean race is the expected result for daily returns of a liquid asset. If lagged public information such as yesterday's dollar or rate moves predicted gold returns reliably, traders would act on it until the predictability disappeared. The same-day correlations in the data are real, but they describe how gold reacts to news, not what comes next. Estimated models also pay for their parameters: with a signal this weak, estimation noise in $\hat{\boldsymbol\beta}$ adds more to the squared error than the signal removes, which is why OLS ends up slightly worse than a constant. The one ``win'', HistMean on MAE, depends on the evaluation window happening to be a strong bull market.
+
+Volatility clustering, by contrast, is strong, persistent and visible in the data before any model is fitted, and a GARCH model turns it into forecasts that beat a constant variance by a clear and statistically significant margin. For someone sizing a gold position or pricing gold options, the variance forecast is the part of this exercise worth using.
+
+\subsection{Limitations}
+
+\begin{itemize}
+\item The squared daily return is a very noisy variance proxy. Intraday realised variance would give sharper comparisons, but intraday GLD data is not freely available for this sample.
+\item Our variance results lean on a few volatile months. About 78\% of GARCH's total QLIKE gain over the constant variance at $h=1$ was earned in 2026, and dropping the single day 30 January 2026 moves the squared-variance-error test from $p = 0.066$ to $p = 0.026$ (\texttt{report\_stats.py}). With a calmer evaluation window the gains would be smaller.
+\item The GARCH model leaves some autocorrelation in the squared standardised residuals. A component GARCH or a model with a realised measure might capture the volatility dynamics better.
+\item Specifications are fixed once on the estimation window. Re-selecting them at each origin would be closer to what a forecaster would do in practice, at a much higher computing cost.
+\item Yahoo Finance data is unofficial, and Brent is an unadjusted front-month futures series with jumps on roll days.
+\end{itemize}
+
+\section{The application}
+
+The application is a Python web app built with Django. It runs online at \todo{Vercel URL}, and locally after \texttt{pip install -r requirements.txt} and \texttt{python manage.py runserver}, at \url{http://127.0.0.1:8000}. It imports the project's \texttt{forecasting} package: every loss, ratio, Diebold--Mariano test and cumulative loss it shows is computed on the server by \texttt{forecasting/evaluation.py}, the module \texttt{run\_forecasts.py} and \texttt{reproduce.py} use, so the numbers in the app, the report and the script match by construction. The browser only draws the tables and charts.
+
+\textbf{Design.} Re-estimating three models at 838 origins takes minutes, which is too slow to do while a user waits. We therefore run the Python engine (\texttt{app/engine.py}, which calls \texttt{forecasting/models.py}) in advance for 72 settings: 12 evaluation-window lengths (250 to 3,500 days, including 10\% to 50\% of the sample), rolling or expanding estimation, and re-estimation every 1, 5 or 22 days, each with $h = 1$ and $h = 5$. The app loads the stored forecasts of the chosen setting and evaluates them on request. The \emph{Horserace} tab shows a plain-language verdict for each race, the sample split, the two scoreboards with loss ratios and DM tests, a head-to-head test, the forecasts against realised returns, the volatility forecasts, the cumulative loss differences and the AIC selection tables (Figure~\ref{fig:app1}). Dragging across a chart scores a sub-period. The \emph{Compare} tab sets two settings side by side, the \emph{Data} tab plots each input series with summary statistics, and the \emph{Model lab} fits a single OLS, ARIMA or GARCH model on a sample the user chooses, with standard errors and residual diagnostics (Figure~\ref{fig:app2}). Each view can be shared as a link, and the tables and forecasts can be downloaded as CSV or JSON.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{app_django_top.png}
+\caption{The Horserace tab at the default setting (838 evaluation days, rolling window, re-estimated daily, $h=1$): settings on the left, the verdict for each race, the sample split, the chosen specifications and the scoreboards. The numbers equal Tables~\ref{tab:mean} and \ref{tab:var}.}\label{fig:app1}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{app_django_lab.png}
+\caption{The Model lab: the OLS ``market'' specification fitted on the estimation window, with Newey--West standard errors, confidence intervals and the residual autocorrelations.}\label{fig:app2}
+\end{figure}
+
+\textbf{Invalid inputs.} Every request is checked on the server. A setting that was not precomputed, a lab sample shorter than 250 days, an unknown model or order, or a malformed date returns a message that says why, not an error page.
+
+\textbf{Testing.} \texttt{check\_app.py} calls the app's own endpoints for all 72 settings and both horizons and compares every scoreboard entry with the stored Python results (to $10^{-6}$ for losses and $10^{-4}$ for DM statistics), then checks sub-periods, the data series, the lab and the invalid inputs. \texttt{reproduce.py} runs it as its last step.
+
+\textbf{Limitations of the app.} The user can only choose among the 72 precomputed settings, not any window length, and the horizons are limited to 1 and 5 days. Adding a setting means running \texttt{app/precompute\_grid.py}. The online version runs as a serverless function, so the first request after a quiet period takes a few seconds while it starts.
+
+\textbf{Reproducing the results.} After \texttt{pip install -r requirements-reproduce.txt}, \texttt{python reproduce.py} rebuilds the dataset from the saved raw files, reruns the horserace (\texttt{results/}), computes every number in Sections 2 and 3 and Figures 1 and 2 (\texttt{report\_stats.py}), reruns the robustness comparison of Section~\ref{sec:robust} (\texttt{forecast\_comparison.py}), reruns the 72 app settings when they are not already stored, runs the checks and prints the default scoreboards.
+
+\section*{References}
+\small
+Diebold, F.~X.\ and Mariano, R.~S.\ (1995). Comparing predictive accuracy. \textit{Journal of Business \& Economic Statistics}, 13(3), 253--263.
+
+Clark, T.~E.\ and West, K.~D.\ (2007). Approximately normal tests for equal predictive accuracy in nested models. \textit{Journal of Econometrics}, 138(1), 291--311.
+
+Giacomini, R.\ and White, H.\ (2006). Tests of conditional predictive ability. \textit{Econometrica}, 74(6), 1545--1578.
+
+Glosten, L.~R., Jagannathan, R.\ and Runkle, D.~E.\ (1993). On the relation between the expected value and the volatility of the nominal excess return on stocks. \textit{Journal of Finance}, 48(5), 1779--1801.
+
+Harvey, D., Leybourne, S.\ and Newbold, P.\ (1997). Testing the equality of prediction mean squared errors. \textit{International Journal of Forecasting}, 13(2), 281--291.
+
+Mincer, J.\ and Zarnowitz, V.\ (1969). The evaluation of economic forecasts. In J.~Mincer (ed.), \textit{Economic Forecasts and Expectations}, 3--46. NBER.
+
+Newey, W.~K.\ and West, K.~D.\ (1987). A simple, positive semi-definite, heteroskedasticity and autocorrelation consistent covariance matrix. \textit{Econometrica}, 55(3), 703--708.
+
+Patton, A.~J.\ (2011). Volatility forecast comparison using imperfect volatility proxies. \textit{Journal of Econometrics}, 160(1), 246--256.
+
+Pesaran, M.~H.\ and Timmermann, A.\ (1992). A simple nonparametric test of predictive performance. \textit{Journal of Business \& Economic Statistics}, 10(4), 461--465.
+\normalsize
+
+\appendix
+\clearpage
+\section{Contribution statement}
+
+\todo{To be completed and signed by all members. The brief asks who did what (data, models, evaluation, app, report sections, video) and an agreed percentage per member.}
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{@{}p{3.5cm}p{8.5cm}r@{}}
+\toprule
+Member & Contribution & Share \\
+\midrule
+\todo{Name} & \todo{e.g.\ data collection and cleaning, report Section 2} & \todo{\%} \\
+\todo{Name} & \todo{e.g.\ models and diagnostics, report Section 3} & \todo{\%} \\
+\todo{Name} & \todo{e.g.\ evaluation and DM tests, report Sections 4--5} & \todo{\%} \\
+\todo{Name} & \todo{e.g.\ application, report Section 6, video editing} & \todo{\%} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Signatures: \todo{all members}
+
+\section{AI-use statement}
+
+\textbf{Tools and where they were used.} \todo{Confirm the list.} We used Claude (Anthropic) to help write and debug the Python code (including the Django app) and the JavaScript that draws its charts, to check our understanding of the Diebold--Mariano test with the HLN correction and of QLIKE, and to improve the clarity of the written text. \todo{Add any other tools the group used.}
+
+\textbf{Representative prompts and what we did with the output.} \todo{Insert three to six real prompts from the group's chat history, each with one or two sentences on what was kept, changed or rejected.}
+
+\begin{enumerate}
+\item \todo{Prompt 1 and what we did with the output.}
+\item \todo{Prompt 2.}
+\item \todo{Prompt 3.}
+\end{enumerate}
+
+\textbf{An AI output that was wrong for our data.} \todo{Check this account against your own records before submitting.} An early version of the code used the same information set for the gold futures target as for GLD, so the dollar index, VIX and Brent of day $t$ were treated as known when forecasting the futures return from day $t$ to $t+1$. Because COMEX gold settles at about 13:30 New York time, those day-$t$ values are measured after the settle, inside the return being forecast. The OLS model then appeared to beat the zero forecast (RMSE ratio 0.9989, hit rate 53.1\%). We found the problem by checking the closing time of every series against the target's settlement time, set the lags per target (\texttt{LAG\_RULES} in \texttt{forecasting/data.py}), and reran the comparison. With the corrected timing the ratio is 1.0005 and the apparent edge disappears (Section~\ref{sec:robust}); both runs are in \texttt{forecast\_comparison.py}.
+
+\textbf{Declaration.} ``We confirm that the design, the analysis and the conclusions in this project are our own work, that all numbers were produced by us with the code submitted, and that our use of AI tools is fully and accurately described above.''
+
+Signatures: \todo{all members}
+
+\section{Code and repository}
+
+The full code is at \todo{new GitHub repository URL} and in the submitted ZIP file. The main files are:
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+File & Purpose \\
+\midrule
+\texttt{data\_collection.py} & downloads and aligns the data (\texttt{data/raw} to \texttt{data/processed}) \\
+\texttt{forecasting/data.py} & information set, lag rules, sample split \\
+\texttt{forecasting/models.py} & model selection and rolling or expanding forecasts \\
+\texttt{forecasting/evaluation.py} & losses, ratios, Diebold--Mariano test \\
+\texttt{run\_forecasts.py} & full horserace, writes \texttt{results/} \\
+\texttt{report\_stats.py} & every Section 2--3 number, Tables 2--3, Figures 1--2 \\
+\texttt{forecast\_comparison.py} & GLD, futures and timing checks, direction and Mincer--Zarnowitz tests \\
+\texttt{reproduce.py} & one command for everything above plus the checks \\
+\texttt{manage.py}, \texttt{horserace\_site/}, \texttt{dashboard/} & the Django application \\
+\texttt{app/} & precomputation of the 72 settings and the model-lab engine \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Additional tables}
+
+\begin{table}[H]
+\centering\small
+\caption{ARMA($p,q$) order search on the estimation window, eight lowest AICs.}
+\begin{tabular}{@{}ccrr@{}}
+\toprule
+$p$ & $q$ & AIC & BIC \\
+\midrule
+0 & 0 & 9465.65 & 9477.88 \\
+0 & 1 & 9467.04 & 9485.39 \\
+1 & 0 & 9467.05 & 9485.40 \\
+1 & 1 & 9468.92 & 9493.39 \\
+0 & 2 & 9468.97 & 9493.44 \\
+2 & 0 & 9468.97 & 9493.44 \\
+1 & 3 & 9469.30 & 9506.00 \\
+2 & 1 & 9469.54 & 9500.13 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering\small
+\caption{Head-to-head Diebold--Mariano tests. Negative values favour the first model.}
+\begin{tabular}{@{}clllrrr@{}}
+\toprule
+$h$ & Model & Versus & Loss & Mean $d_t$ & DM & $p$ \\
+\midrule
+1 & OLS & ARIMA & squared error & 0.0021 & 0.52 & 0.606 \\
+1 & OLS & ARIMA & absolute error & 0.0000 & $-0.03$ & 0.977 \\
+5 & OLS & ARIMA & squared error & 0.0055 & 1.63 & 0.104 \\
+5 & OLS & ARIMA & absolute error & 0.0021 & 1.81 & 0.071 \\
+1 & GARCH & RW22 & squared variance error & $-1.502$ & $-2.03$ & 0.043 \\
+1 & GARCH & RW22 & QLIKE & $-0.106$ & $-2.51$ & 0.012 \\
+5 & GARCH & RW22 & squared variance error & $-1.907$ & $-2.23$ & 0.026 \\
+5 & GARCH & RW22 & QLIKE & $-0.190$ & $-2.56$ & 0.011 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering\small
+\caption{Directional accuracy, GLD. Hit rate on days with a non-zero return; binomial test against 50\%; Pesaran--Timmermann (PT) one-sided test, undefined when the forecast never changes sign.}
+\begin{tabular}{@{}clrrrr@{}}
+\toprule
+$h$ & Model & Hit rate & Share forecast up & Binomial $p$ & PT $p$ \\
+\midrule
+1 & Always up & 0.551 & 1.00 & 0.004 & \\
+1 & HistMean / ARIMA & 0.551 & 1.00 & 0.004 & \\
+1 & OLS & 0.534 & 0.80 & 0.053 & 0.395 \\
+1 & ARIMA\_alt & 0.551 & 0.98 & 0.004 & 0.340 \\
+5 & Always up & 0.552 & 1.00 & 0.003 & \\
+5 & HistMean / ARIMA & 0.552 & 1.00 & 0.003 & \\
+5 & OLS & 0.514 & 0.76 & 0.446 & 0.818 \\
+5 & ARIMA\_alt & 0.552 & 1.00 & 0.003 & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\end{document}

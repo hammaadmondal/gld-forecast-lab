@@ -1,0 +1,9 @@
+# Runtime of the Django app (what Vercel installs). Versions the results were reproduced with
+# (Python 3.13); newer versions are likely to work too.
+numpy==2.5.3
+pandas==3.0.5
+scipy==1.18.1
+statsmodels==0.15.0
+arch==9.0.0
+django==6.1.4
+whitenoise==6.12.0

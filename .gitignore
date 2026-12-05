@@ -1,0 +1,21 @@
+# course material, not ours to publish
+Group_Assignment.pdf
+*.pdf
+# the report PDF is the deliverable the README and report link to
+!report/report.pdf
+# Python / OS
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
+Thumbs.db
+# partly written engine output
+app/cache/*.tmp
+app/cache/last.json
+staticfiles/
+.vercel/
+.env*
+# full engine output (the app serves the compact copies in app/runs/)
+app/cache/
+# built by make_submission_zip.py
+submission/
