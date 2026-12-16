@@ -92,7 +92,7 @@ function starts.
     python make_submission_zip.py
 
 writes `submission/<name>.zip` with the code, both requirements files, `README.md`, `reproduce.py`,
-the report PDF, `data/raw/`, `data/processed/`, `results/` and `app/runs/` (about 16 MB, so the app
+the Word report (`report/report.docx`), `data/raw/`, `data/processed/`, `results/` and `app/runs/` (about 16 MB, so the app
 works without the 1 to 2 hour precomputation). It leaves out `app/cache/`, `staticfiles/`, `.git/`,
 `__pycache__/`, the course brief and the video. Use `--no-runs` to leave out `app/runs/` too. It
 runs `check_app.py --quick` first and stops if the check fails (`--skip-check` to zip anyway).

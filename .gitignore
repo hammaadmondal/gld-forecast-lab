@@ -1,8 +1,9 @@
 # course material, not ours to publish
 Group_Assignment.pdf
 *.pdf
-# the report PDF is the deliverable the README and report link to
-!report/report.pdf
+# the slides stay local; Word lock files
+presentation/
+~$*
 # Python / OS
 __pycache__/
 *.pyc

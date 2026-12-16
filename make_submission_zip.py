@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parent
 INCLUDE = ["README.md", "requirements.txt", "reproduce.py", "data_collection.py", "run_forecasts.py",
            "forecast_comparison.py", "report_stats.py", "make_submission_zip.py", "check_app.py", "manage.py",
            "requirements-reproduce.txt", ".python-version", "forecasting", "horserace_site", "dashboard", "app", "data/raw", "data/processed", "results",
-           "report/report.pdf", ".github", "vercel.json"]
+           "report/report.docx", ".github", "vercel.json"]
 SKIP_DIRS = {"__pycache__", ".git", "staticfiles", "cache"}
 SKIP_SUFFIXES = {".pyc", ".mp4", ".mov", ".tmp", ".lock"}
 

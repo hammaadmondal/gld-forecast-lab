@@ -17,7 +17,7 @@
 
 \title{The Forecasting Horserace: Can Macro-Financial Variables Forecast Daily Gold Returns?\\[4pt]
 \large FIN41660 Financial Econometrics, Group Project}
-\author{\todo{Member 1, student number} \and \todo{Member 2} \and \todo{Member 3} \and \todo{Member 4}}
+\author{Aastha Mahajan (26103978) \and Gayatri Variar (26127318) \and Mohammad Hammaad Mondal (26119358)}
 \date{18 December 2026}
 
 \begin{document}
@@ -462,7 +462,7 @@ Pesaran, M.~H.\ and Timmermann, A.\ (1992). A simple nonparametric test of predi
 \clearpage
 \section{Contribution statement}
 
-\todo{To be completed and signed by all members. The brief asks who did what (data, models, evaluation, app, report sections, video) and an agreed percentage per member.}
+The work was split the same way as the video: each member built the part they present. Hammaad led the data, the forecasting design and the application, Gayatri the mean race, and Aastha the variance race. All three reviewed the full report and the code before submission, and we agree that each member contributed an equal share.
 
 \begin{table}[H]
 \centering\small
@@ -470,33 +470,34 @@ Pesaran, M.~H.\ and Timmermann, A.\ (1992). A simple nonparametric test of predi
 \toprule
 Member & Contribution & Share \\
 \midrule
-\todo{Name} & \todo{e.g.\ data collection and cleaning, report Section 2} & \todo{\%} \\
-\todo{Name} & \todo{e.g.\ models and diagnostics, report Section 3} & \todo{\%} \\
-\todo{Name} & \todo{e.g.\ evaluation and DM tests, report Sections 4--5} & \todo{\%} \\
-\todo{Name} & \todo{e.g.\ application, report Section 6, video editing} & \todo{\%} \\
+Mohammad Hammaad Mondal & Data collection and cleaning; the forecasting design (information set at the forecast origin, rolling windows, benchmarks, Diebold--Mariano tests with the HLN correction); the Django application and its deployment. Report Sections 1, 2, 3.1, 4 and 6. Video: introduction, data and design slides, the app's controls with the change of window and horizon in the live demo, and the conclusions. & 33.3\% \\
+Gayatri Variar & The mean race: OLS and ARIMA specification by AIC, the return forecasts, and their evaluation against the zero and historical-mean benchmarks (RMSE, MAE, DM, hit rates, Pesaran--Timmermann). Report Sections 3.2, 3.3 and 5.1. Video: the mean race slides and the mean race part of the live demo. & 33.3\% \\
+Aastha Mahajan & The variance race: GJR-GARCH(1,1)-$t$ specification and diagnostics, the variance forecasts, and their evaluation against constant and rolling variance with QLIKE. Report Sections 3.4, 5.2 and 5.5. Video: the variance race slide, the variance race and Model lab part of the live demo, and ``what did not work''. & 33.3\% \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Signatures: \todo{all members}
+Signatures: Aastha Mahajan, Gayatri Variar, Mohammad Hammaad Mondal
 
 \section{AI-use statement}
 
-\textbf{Tools and where they were used.} \todo{Confirm the list.} We used Claude (Anthropic) to help write and debug the Python code (including the Django app) and the JavaScript that draws its charts, to check our understanding of the Diebold--Mariano test with the HLN correction and of QLIKE, and to improve the clarity of the written text. \todo{Add any other tools the group used.}
+\textbf{Tools and where they were used.} We used Claude (Anthropic) as a coding and writing assistant. It helped write and debug the Python code (data collection, the forecasting pipeline and the Django app) and the JavaScript that draws the app's charts, helped us check our understanding of the Diebold--Mariano test with the HLN correction and of QLIKE, and helped lay out and edit the report and slides. Every modelling choice was ours, and every number in the report was produced by the submitted code and checked against it.
 
-\textbf{Representative prompts and what we did with the output.} \todo{Insert three to six real prompts from the group's chat history, each with one or two sentences on what was kept, changed or rejected.}
+\textbf{Representative prompts and what we did with the output.} The prompts below are quoted from our chat history, with spelling and capitalisation tidied.
 
 \begin{enumerate}
-\item \todo{Prompt 1 and what we did with the output.}
-\item \todo{Prompt 2.}
-\item \todo{Prompt 3.}
+\item ``Let's do the app now. I prefer something on Node.js. I want it to be an extremely interactive app, perhaps something with live models connected to it, so it can do things on the go. I think we should create a GitHub repo and then build the app as a website there.'' We kept the interactive horserace with live model fitting, but only after checking the app's model selection, forecasts and scoreboard against our Python results. We later rejected Node.js in favour of one Python code base (item 4).
+\item ``Look at the website and tell me what can be upgraded to make it look better, then tell me. I will tell you which changes to implement.'' Claude proposed fourteen changes. We reviewed the list and kept all of them, including the phone layout, the verdict banner, the tooltips that explain DM, QLIKE and the loss ratios, shareable links and the Compare tab, and then tested the site on desktop and phone screens.
+\item ``Would it be possible to somehow speed the models up by running them on the GPU? And also, since I am using users' system resources, I think we might also need to implement some form of security to prevent third-party misuse.'' Claude advised against a GPU, because each re-fit is a sequential recursion over a few thousand days with only a handful of parameters. We accepted that, and asked for something simpler instead: ``I think we should just run all possible models and store them in the repo; it takes too long to load, plus I don't have to worry about running it on users' devices.'' The app now serves 72 precomputed settings (12 window lengths, rolling or expanding, re-estimated every 1, 5 or 22 days), and \texttt{check\_app.py} verifies all of them against the stored Python results.
+\item ``Don't use Streamlit, I don't like Streamlit. Something like Django would be better.'' and ``The entire project should be on Django now. Make the Django look like the Node.js build, then remove Node.js completely.'' We kept this: the app imports \texttt{forecasting/evaluation.py}, the same module as \texttt{run\_forecasts.py}, so the numbers in the app, the report and the script match by construction.
+\item ``Make it an editable Word doc; make sure it is formatted like a consulting report.'' We kept the consulting layout, with each heading stating its finding, and checked every table and figure against the results files before accepting it.
 \end{enumerate}
 
-\textbf{An AI output that was wrong for our data.} \todo{Check this account against your own records before submitting.} An early version of the code used the same information set for the gold futures target as for GLD, so the dollar index, VIX and Brent of day $t$ were treated as known when forecasting the futures return from day $t$ to $t+1$. Because COMEX gold settles at about 13:30 New York time, those day-$t$ values are measured after the settle, inside the return being forecast. The OLS model then appeared to beat the zero forecast (RMSE ratio 0.9989, hit rate 53.1\%). We found the problem by checking the closing time of every series against the target's settlement time, set the lags per target (\texttt{LAG\_RULES} in \texttt{forecasting/data.py}), and reran the comparison. With the corrected timing the ratio is 1.0005 and the apparent edge disappears (Section~\ref{sec:robust}); both runs are in \texttt{forecast\_comparison.py}.
+\textbf{An AI output that was wrong for our data.} An early version of the code used the same information set for the gold futures target as for GLD, so the dollar index, VIX and Brent of day $t$ were treated as known when forecasting the futures return from day $t$ to $t+1$. Because COMEX gold settles at about 13:30 New York time, those day-$t$ values are measured after the settle, inside the return being forecast. The OLS model then appeared to beat the zero forecast (RMSE ratio 0.9989, hit rate 53.1\%). We found the problem by checking the closing time of every series against the target's settlement time, set the lags per target (\texttt{LAG\_RULES} in \texttt{forecasting/data.py}), and reran the comparison. With the corrected timing the ratio is 1.0005 and the apparent edge disappears (Section~\ref{sec:robust}); both runs are in \texttt{forecast\_comparison.py}.
 
 \textbf{Declaration.} ``We confirm that the design, the analysis and the conclusions in this project are our own work, that all numbers were produced by us with the code submitted, and that our use of AI tools is fully and accurately described above.''
 
-Signatures: \todo{all members}
+Signatures: Aastha Mahajan, Gayatri Variar, Mohammad Hammaad Mondal
 
 \section{Code and repository}
 
